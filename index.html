@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-lang-key="title">Jeu de Chance</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+
+        body {
+            background-color: #0b1a2a;
+            color: #ffffff;
+            font-family: 'Orbitron', sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .game-container {
+            position: relative;
+            background: linear-gradient(145deg, #1f3f61, #0f223f);
+            border: 2px solid #3c6591;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+            text-align: center;
+            width: 100%;
+            max-width: 550px;
+            z-index: 10;
+            overflow: hidden; /* Masque le reflet qui dépasse */
+        }
+
+        .title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #d1d5db;
+            text-shadow: 0 0 15px #4d77a8;
+            margin-bottom: 20px;
+        }
+
+        .numbers-display {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .number-box {
+            position: relative;
+            background: rgba(0, 0, 0, 0.3);
+            border: 2px solid #4d77a8;
+            border-radius: 12px;
+            width: 120px;
+            height: 120px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3.5rem;
+            font-weight: 700;
+            color: #eab308;
+            transition: transform 0.3s ease-out, box-shadow 0.3s ease-out;
+            box-shadow: 0 0 15px rgba(234, 179, 8, 0.3);
+            perspective: 500px;
+        }
+
+        .number-box.rolling {
+            animation-name: spin;
+            animation-timing-function: linear;
+            animation-iteration-count: infinite;
+        }
+        
+        .number-box.final {
+             animation: final-glow 1.5s forwards;
+        }
+        
+        .result-message {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-top: 30px;
+            min-height: 30px;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        
+        .result-message.visible {
+            opacity: 1;
+        }
+        
+        .draw-button {
+            background-color: #6d28d9;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 9999px;
+            font-weight: bold;
+            font-size: 1.25rem;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s, box-shadow 0.3s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            position: relative;
+            margin-top: 30px;
+            overflow: hidden; /* Hide the shining effect outside the button */
+        }
+
+        .draw-button:hover:not(:disabled) {
+            background-color: #5b21b6;
+            transform: translateY(-3px);
+            box-shadow: 0 8px 12px rgba(0, 0, 0, 0.5);
+        }
+        
+        .draw-button:active:not(:disabled) {
+            transform: translateY(0) scale(0.95) rotateZ(3deg);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .draw-button:disabled {
+            background-color: #3f3f46;
+            cursor: not-allowed;
+            opacity: 0.8;
+        }
+
+        /* Language selector button */
+        .language-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.2s;
+            z-index: 20;
+        }
+
+        .language-toggle:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        /* Language modal */
+        .language-modal {
+            position: absolute;
+            top: 65px;
+            right: 15px;
+            background: linear-gradient(145deg, #1f3f61, #0f223f);
+            border: 1px solid #3c6591;
+            border-radius: 12px;
+            padding: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+            z-index: 30;
+            opacity: 0;
+            transform: translateY(-20px) scale(0.95);
+            transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .language-modal.is-active {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+        
+        .lang-button {
+            background-color: #3c6591;
+            color: #d1d5db;
+            padding: 8px 16px;
+            border-radius: 8px;
+            transition: background-color 0.2s;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .lang-button:hover {
+            background-color: #4d77a8;
+        }
+        
+        /* Luck Meter Styling */
+        .luck-meter-container {
+            width: 100%;
+            margin-top: 30px;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            display: none;
+        }
+        
+        .luck-meter-container.visible {
+            opacity: 1;
+            display: block;
+        }
+        
+        .luck-bar-wrapper {
+            background-color: rgba(0, 0, 0, 0.3);
+            border: 1px solid #4d77a8;
+            border-radius: 10px;
+            height: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .luck-bar {
+            height: 100%;
+            background: linear-gradient(to right, #6d28d9, #eab308);
+            border-radius: 10px;
+            width: 0;
+            transition: width 1.5s ease-out;
+        }
+        
+        .luck-text {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #d1d5db;
+            margin-bottom: 8px;
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.2);
+        }
+        
+        /* Loading indicator for luck */
+        .luck-loading {
+            width: 100%;
+            height: 20px;
+            margin-top: 30px;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .luck-loading.active {
+            display: flex;
+        }
+
+        .luck-loading-dot {
+            width: 10px;
+            height: 10px;
+            background-color: #eab308;
+            border-radius: 50%;
+            margin: 0 5px;
+            animation: dot-pulse 1.5s infinite ease-in-out;
+        }
+
+        .luck-loading-dot:nth-child(2) { animation-delay: 0.5s; }
+        .luck-loading-dot:nth-child(3) { animation-delay: 1s; }
+
+        @keyframes dot-pulse {
+            0%, 100% { transform: scale(0.6); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 1; }
+        }
+
+        /* Keyframes for the spin animation */
+        @keyframes spin {
+            from { transform: rotateY(0deg); }
+            to { transform: rotateY(360deg); }
+        }
+        
+        /* Keyframes for the final glow effect */
+        @keyframes final-glow {
+            from { transform: scale(0.8); box-shadow: 0 0 0px rgba(234, 179, 8, 0); }
+            to { transform: scale(1.1); box-shadow: 0 0 20px rgba(234, 179, 8, 0.8); }
+        }
+
+        /* New styles for the turn counter container */
+        .counter-container {
+            background: linear-gradient(145deg, #1f3f61, #0f223f);
+            border: 2px solid #3c6591;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            width: 100%;
+            max-width: 300px;
+            margin-top: 20px;
+            opacity: 0;
+            transform: translateY(50px) scale(0.8);
+            transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+            display: none; /* Initially hidden */
+        }
+        
+        .counter-container.show {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        .turn-status {
+            font-size: 1rem;
+            font-weight: 400;
+            margin-top: 10px;
+            color: #d1d5db;
+            min-height: 20px;
+        }
+
+        .countdown-timer {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #eab308;
+            margin-top: 5px;
+        }
+        
+        /* CSS for the new SVG snake animation */
+        .snake-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 20; 
+        }
+        
+        .snake-path {
+            fill: none;
+            stroke: #eab308;
+            stroke-width: 8;
+            stroke-linecap: round;
+            filter: drop-shadow(0 0 8px #eab308);
+            stroke-dasharray: var(--path-length);
+            stroke-dashoffset: var(--path-length);
+        }
+        
+        .snake-path.animating {
+            animation: draw-border 9s linear forwards;
+        }
+        
+        @keyframes draw-border {
+            from { stroke-dashoffset: var(--path-length); }
+            to { stroke-dashoffset: 0; }
+        }
+        
+        /* New CSS for the reflection effect on the borders */
+        .game-container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 20px;
+            pointer-events: none;
+            background: linear-gradient(to right, 
+                transparent 0%, 
+                rgba(255, 255, 255, 0.05) 5%, 
+                rgba(255, 255, 255, 0.1) 10%, 
+                rgba(255, 255, 255, 0.1) 15%, 
+                rgba(255, 255, 255, 0.05) 20%, 
+                transparent 25%
+            );
+            background-size: 400% 100%;
+            animation: horizontal-shine 4s linear infinite;
+        }
+
+        @keyframes horizontal-shine {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        /* New CSS for the button shine effect */
+        .draw-button::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+            transition: transform 0.5s ease-out;
+            transform: skewX(-20deg);
+        }
+
+        .draw-button:hover::after,
+        .draw-button.shine-active::after {
+            transform: translateX(200%) skewX(-20deg);
+            animation: none; /* Make sure the hover effect overrides the continuous one */
+        }
+        
+        .draw-button.shine-disabled::after {
+            animation: button-shine-disabled 2s linear infinite;
+        }
+        
+        @keyframes button-shine-disabled {
+            0% { transform: translateX(-100%) skewX(-20deg); }
+            100% { transform: translateX(200%) skewX(-20deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container" id="gameContainer">
+    <!-- Language selector button -->
+    <div class="language-toggle" id="languageToggle">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+            <path d="M2 12h20"></path>
+        </svg>
+    </div>
+
+    <!-- Language modal -->
+    <div class="language-modal" id="languageModal">
+        <button class="lang-button" data-lang="fr">Français</button>
+        <button class="lang-button" data-lang="en">English</button>
+        <button class="lang-button" data-lang="es">Español</button>
+        <button class="lang-button" data-lang="de">Deutsch</button>
+    </div>
+
+    <h1 class="title" data-lang-key="title">JEU DE CHANCE</h1>
+    
+    <div class="numbers-display">
+        <div class="number-box" id="number1">?</div>
+        <div class="number-box" id="number2">?</div>
+    </div>
+
+    <!-- New luck meter section -->
+    <div id="luckMeterContainer" class="luck-meter-container">
+        <p class="luck-text" data-lang-key="luckText">Niveau de Chance : <span id="luckPercentage">0%</span></p>
+        <div class="luck-bar-wrapper">
+            <div id="luckBar" class="luck-bar"></div>
+        </div>
+    </div>
+    
+    <!-- New loading indicator -->
+    <div id="luckLoading" class="luck-loading">
+        <div class="luck-loading-dot"></div>
+        <div class="luck-loading-dot"></div>
+        <div class="luck-loading-dot"></div>
+    </div>
+
+    <button class="draw-button" id="drawButton" data-lang-key="buttonText">Tirer les numéros de la chance</button>
+    
+    <p class="result-message" id="resultMessage" data-lang-key="resultMessage"></p>
+    
+    <canvas id="particleCanvas" class="particle-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;"></canvas>
+</div>
+
+<!-- New container for the turn counter -->
+<div class="counter-container">
+    <div id="turnStatusContainer" class="turn-status">
+        <p data-lang-key="turnMessage"></p>
+        <p class="countdown-timer" id="countdownTimer"></p>
+    </div>
+</div>
+
+<!-- New SVG element for the smooth snake animation -->
+<svg id="snakeSvg" class="snake-svg">
+    <path id="snakePath" class="snake-path"></path>
+</svg>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const gameContainer = document.getElementById('gameContainer');
+        const number1Box = document.getElementById('number1');
+        const number2Box = document.getElementById('number2');
+        const drawButton = document.getElementById('drawButton');
+        const resultMessage = document.getElementById('resultMessage');
+        const particleCanvas = document.getElementById('particleCanvas');
+        const languageToggle = document.getElementById('languageToggle');
+        const languageModal = document.getElementById('languageModal');
+        const langButtons = document.querySelectorAll('.lang-button');
+        const luckMeterContainer = document.getElementById('luckMeterContainer');
+        const luckBar = document.getElementById('luckBar');
+        const luckPercentageSpan = document.getElementById('luckPercentage');
+        const luckLoading = document.getElementById('luckLoading');
+        const counterContainer = document.querySelector('.counter-container');
+        const turnStatusContainer = document.getElementById('turnStatusContainer');
+        const countdownTimer = document.getElementById('countdownTimer');
+        const snakePath = document.getElementById('snakePath');
+        const snakeSvg = document.getElementById('snakeSvg');
+        
+        const localStorageKey = 'luckyGameLastPlayed';
+        let countdownInterval;
+        
+        const ctx = particleCanvas.getContext('2d');
+        let particles = [];
+        let rollTimeout;
+        let languageModalTimeout;
+
+        // Translations object
+        const translations = {
+            fr: {
+                title: "JEU DE CHANCE",
+                buttonText: "Tirer les numéros de la chance",
+                resultMessage: "Tes numéros de la chance sont : ",
+                luckText: "Niveau de Chance :",
+                loadingText: "Analyse en cours...",
+                turnMessage: "Tu as déjà fait ton tirage du jour. Reviens dans :",
+                resetSoon: "La réinitialisation est imminente ! Reviens dans moins d'une heure.",
+                turnAvailable: "Tu peux faire un tour !",
+            },
+            en: {
+                title: "LUCKY NUMBERS",
+                buttonText: "Draw Lucky Numbers",
+                resultMessage: "Your lucky numbers are: ",
+                luckText: "Luck Level:",
+                loadingText: "Analysis in progress...",
+                turnMessage: "You've used your daily turn. Come back in:",
+                resetSoon: "Reset is imminent! Come back in less than one hour.",
+                turnAvailable: "You can take a turn!",
+            },
+            es: {
+                title: "JUEGO DE LA SUERTE",
+                buttonText: "Sacar números de la suerte",
+                resultMessage: "Tus números de la suerte son: ",
+                luckText: "Nivel de Suerte:",
+                loadingText: "Análisis en curso...",
+                turnMessage: "Ya has usado tu tiro diario. Vuelve en:",
+                resetSoon: "¡El reinicio es inminente! Vuelve en menos de una hora.",
+                turnAvailable: "¡Puedes tomar un turno!",
+            },
+            de: {
+                title: "GLÜCKSSPIEL",
+                buttonText: "Glückszahlen ziehen",
+                resultMessage: "Deine Glückszahlen sind: ",
+                luckText: "Glückslevel:",
+                loadingText: "Analyse läuft...",
+                turnMessage: "Du hast deine tägliche Runde bereits gespielt. Komm zurück in:",
+                resetSoon: "Der Reset steht kurz bevor! Komm in weniger als einer Stunde zurück.",
+                turnAvailable: "Du kannst eine Runde spielen!",
+            }
+        };
+
+        // Function to update the language
+        function updateLanguage(lang) {
+            document.querySelectorAll('[data-lang-key]').forEach(element => {
+                const key = element.getAttribute('data-lang-key');
+                if (translations[lang] && translations[lang][key]) {
+                    if (element.tagName !== 'TITLE') {
+                        let text = translations[lang][key];
+                        if (element.classList.contains('luck-text')) {
+                            const percentage = luckPercentageSpan.textContent;
+                            element.textContent = text;
+                            element.appendChild(luckPercentageSpan);
+                            luckPercentageSpan.textContent = percentage;
+                        } else {
+                            element.textContent = text;
+                        }
+                    } else {
+                        document.title = translations[lang][key];
+                    }
+                }
+            });
+        }
+        
+        // Function to update canvas size and position
+        function resizeElements() {
+            particleCanvas.width = window.innerWidth;
+            particleCanvas.height = window.innerHeight;
+            updateSnakePath();
+        }
+        resizeElements();
+        window.addEventListener('resize', resizeElements);
+        
+        // Function to calculate and update the SVG path for the snake
+        function updateSnakePath() {
+            // Get the game container's position and size relative to the viewport
+            const rect = gameContainer.getBoundingClientRect();
+            const margin = 10;
+            const radius = 20;
+
+            const x = rect.left - margin;
+            const y = rect.top - margin;
+            const w = rect.width + margin * 2;
+            const h = rect.height + margin * 2;
+            const r = radius + margin;
+
+            // Build the SVG path string with rounded corners
+            const pathData = `
+                M ${x + r} ${y}
+                L ${x + w - r} ${y}
+                A ${r} ${r} 0 0 1 ${x + w} ${y + r}
+                L ${x + w} ${y + h - r}
+                A ${r} ${r} 0 0 1 ${x + w - r} ${y + h}
+                L ${x + r} ${y + h}
+                A ${r} ${r} 0 0 1 ${x} ${y + h - r}
+                L ${x} ${y + r}
+                A ${r} ${r} 0 0 1 ${x + r} ${y}
+            `.trim();
+            
+            snakePath.setAttribute('d', pathData);
+            
+            // Set the stroke-dasharray and a CSS variable for animation
+            const pathLength = snakePath.getTotalLength();
+            snakePath.style.strokeDasharray = `${pathLength}`;
+            snakePath.style.setProperty('--path-length', `${pathLength}px`);
+        }
+
+        // Function to generate a random number
+        function getRandomInt(min, max) {
+            min = Math.ceil(min);
+            max = Math.floor(max);
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+        
+        // Class for the particle system
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.size = Math.random() * 5 + 1;
+                this.speedX = Math.random() * 3 - 1.5;
+                this.speedY = Math.random() * 3 - 1.5;
+                this.color = color;
+                this.alpha = 1;
+            }
+
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.size -= 0.1;
+                this.alpha -= 0.05;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        // Function to handle the final box animation
+        function animateBox(box, targetNumber, delay) {
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    box.classList.remove('rolling');
+                    box.textContent = targetNumber;
+                    box.classList.add('final');
+                    
+                    const rect = box.getBoundingClientRect();
+                    const centerX = rect.left + rect.width / 2;
+                    const centerY = rect.top + rect.height / 2;
+
+                    for (let i = 0; i < 30; i++) {
+                        particles.push(new Particle(centerX, centerY, '#eab308'));
+                    }
+                    
+                    resolve();
+                }, delay);
+            });
+        }
+
+        // Function to calculate luck based on the sum of two numbers
+        function calculateLuck(num1, num2) {
+            const sum = num1 + num2;
+            const rarityMap = {
+                4: 95, 20: 95,
+                5: 85, 19: 85,
+                6: 75, 18: 75,
+                7: 65, 17: 65,
+                8: 55, 16: 55,
+                9: 45, 15: 45,
+                10: 35, 14: 35,
+                11: 25, 13: 25,
+                12: 15,
+            };
+            return rarityMap[sum] || 0;
+        }
+        
+        // Animates the luck meter progressively
+        function animateLuckMeter(targetLuck) {
+            const duration = 2000;
+            const stepTime = 10;
+            const steps = duration / stepTime;
+            const increment = targetLuck / steps;
+            let currentLuck = 0;
+            
+            const animate = () => {
+                if (currentLuck < targetLuck) {
+                    currentLuck += increment;
+                    luckBar.style.width = `${currentLuck}%`;
+                    luckPercentageSpan.textContent = `${Math.floor(currentLuck)}%`;
+                    setTimeout(animate, stepTime);
+                } else {
+                    luckBar.style.width = `${targetLuck}%`;
+                    luckPercentageSpan.textContent = `${targetLuck}%`;
+                }
+            };
+            animate();
+        }
+
+        // Particle animation loop
+        function handleParticles() {
+            ctx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+            }
+            particles = particles.filter(p => p.size > 0.2);
+            requestAnimationFrame(handleParticles);
+        }
+        
+        // New logic to check if a turn is available
+        function isTurnAvailable() {
+            const lastPlayedTimestamp = localStorage.getItem(localStorageKey);
+            if (!lastPlayedTimestamp) {
+                return true;
+            }
+
+            const lastPlayedDate = new Date(parseInt(lastPlayedTimestamp));
+            const now = new Date();
+
+            const resetTime = new Date();
+            resetTime.setHours(4, 0, 0, 0);
+
+            if (now >= resetTime) {
+                const lastPlayedDay = new Date(lastPlayedDate);
+                lastPlayedDay.setHours(4, 0, 0, 0);
+                if (lastPlayedDay < resetTime) {
+                    return true;
+                }
+            } else {
+                const yesterdayReset = new Date(resetTime);
+                yesterdayReset.setDate(yesterdayReset.getDate() - 1);
+                if (lastPlayedDate < yesterdayReset) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Function to manage the turn counter visibility and countdown
+        function updateTurnStatus() {
+            if (isTurnAvailable()) {
+                drawButton.disabled = false;
+                drawButton.textContent = translations[document.documentElement.lang].buttonText;
+                
+                // Remove continuous shine effect from the button
+                drawButton.classList.remove('shine-disabled');
+                
+                // Hide the counter container with animation
+                counterContainer.classList.remove('show');
+                setTimeout(() => {
+                    counterContainer.style.display = 'none';
+                }, 800); // Wait for the transition to finish
+                clearInterval(countdownInterval);
+            } else {
+                drawButton.disabled = true;
+                
+                // Add continuous shine effect to the button
+                drawButton.classList.add('shine-disabled');
+                
+                // Show the counter container with animation
+                counterContainer.style.display = 'block';
+                setTimeout(() => {
+                    counterContainer.classList.add('show');
+                }, 10); // Short delay to trigger the transition
+                
+                clearInterval(countdownInterval);
+                countdownInterval = setInterval(() => {
+                    const now = new Date();
+                    const resetTime = new Date();
+                    resetTime.setHours(4, 0, 0, 0);
+                    if (now >= resetTime) {
+                        resetTime.setDate(resetTime.getDate() + 1);
+                    }
+
+                    const remainingTime = resetTime - now;
+                    if (remainingTime <= 0) {
+                        clearInterval(countdownInterval);
+                        updateTurnStatus();
+                        return;
+                    }
+                    const hours = Math.floor(remainingTime / (1000 * 60 * 60));
+                    const minutes = Math.floor((remainingTime % (1000 * 60 * 60)) / (1000 * 60));
+                    const seconds = Math.floor((remainingTime % (1000 * 60)) / 1000);
+                    
+                    const formattedTime = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                    document.querySelector('[data-lang-key="turnMessage"]').textContent = translations[document.documentElement.lang].turnMessage;
+                    countdownTimer.textContent = formattedTime;
+                }, 1000);
+            }
+        }
+
+        // Main drawing function
+        async function startDrawing() {
+            if (!isTurnAvailable()) {
+                return;
+            }
+
+            drawButton.disabled = true;
+            resultMessage.textContent = "";
+            resultMessage.classList.remove('visible');
+            luckMeterContainer.classList.remove('visible');
+            luckLoading.classList.remove('active');
+            
+            number1Box.textContent = "?";
+            number2Box.textContent = "?";
+            number1Box.classList.remove('final');
+            number2Box.classList.remove('final');
+            number1Box.style.filter = 'blur(0px)';
+            number2Box.style.filter = 'blur(0px)';
+
+            const totalSpinDuration = 9000;
+            const startTime = Date.now();
+            
+            number1Box.classList.add('rolling');
+            number2Box.classList.add('rolling');
+            
+            // Start the border "timer" animation
+            snakePath.style.animation = 'none';
+            snakePath.offsetHeight;
+            snakePath.classList.add('animating');
+
+            const rollNumbers = () => {
+                const elapsedTime = Date.now() - startTime;
+                if (elapsedTime > totalSpinDuration) {
+                    return;
+                }
+
+                const initialSpeed = 300;
+                const minSpeed = 1;
+                const accelerationFactor = 0.96;
+                let currentSpeed = Math.max(minSpeed, initialSpeed * Math.pow(accelerationFactor, elapsedTime / 100));
+
+                number1Box.textContent = getRandomInt(2, 10);
+                number2Box.textContent = getRandomInt(2, 10);
+                
+                const animationDuration = (currentSpeed / 1000) * 2;
+                number1Box.style.animationDuration = `${Math.max(0.1, animationDuration)}s`;
+                number2Box.style.animationDuration = `${Math.max(0.1, animationDuration)}s`;
+
+                const blurAmount = Math.min(25, elapsedTime / 250);
+                number1Box.style.filter = `blur(${blurAmount}px)`;
+                number2Box.style.filter = `blur(${blurAmount}px)`;
+                
+                rollTimeout = setTimeout(rollNumbers, currentSpeed);
+            };
+            
+            rollNumbers();
+
+            await new Promise(resolve => setTimeout(resolve, totalSpinDuration));
+
+            clearTimeout(rollTimeout);
+            number1Box.classList.remove('rolling');
+            number2Box.classList.remove('rolling');
+            number1Box.style.filter = 'none';
+            number2Box.style.filter = 'none';
+            
+            const finalNumber1 = getRandomInt(2, 10);
+            
+            let finalNumber2;
+            do {
+                finalNumber2 = getRandomInt(2, 10);
+            } while (finalNumber2 === finalNumber1);
+            
+            await animateBox(number1Box, finalNumber1, 500);
+            await animateBox(number2Box, finalNumber2, 500);
+
+            luckLoading.classList.add('active');
+            
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            luckLoading.classList.remove('active');
+            
+            const luck = calculateLuck(finalNumber1, finalNumber2);
+            luckMeterContainer.classList.add('visible');
+            animateLuckMeter(luck);
+
+            const currentLang = document.documentElement.lang;
+            const resultBaseText = translations[currentLang].resultMessage;
+            resultMessage.textContent = `${resultBaseText} ${finalNumber1} et ${finalNumber2} !`;
+            resultMessage.classList.add('visible');
+            
+            // Stop the border animation when numbers are drawn
+            snakePath.classList.remove('animating');
+
+            // Save the timestamp and check for turn availability
+            localStorage.setItem(localStorageKey, Date.now());
+            updateTurnStatus();
+        }
+
+        // Language selector events
+        languageToggle.addEventListener('click', (e) => {
+            languageModal.classList.toggle('is-active');
+            clearTimeout(languageModalTimeout);
+            if (languageModal.classList.contains('is-active')) {
+                languageModalTimeout = setTimeout(() => {
+                    languageModal.classList.remove('is-active');
+                }, 6000);
+            }
+            e.stopPropagation();
+        });
+
+        langButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const lang = button.getAttribute('data-lang');
+                document.documentElement.lang = lang;
+                updateLanguage(lang);
+                languageModal.classList.remove('is-active');
+                clearTimeout(languageModalTimeout);
+            });
+        });
+        
+        document.body.addEventListener('click', (e) => {
+            if (!languageModal.contains(e.target) && !languageToggle.contains(e.target)) {
+                languageModal.classList.remove('is-active');
+                clearTimeout(languageModalTimeout);
+            }
+        });
+        
+        // Listen for click event on the button
+        drawButton.addEventListener('click', startDrawing);
+        
+        // Start the particle animation loop
+        handleParticles();
+        
+        // Initial setup on load
+        updateLanguage(document.documentElement.lang);
+        updateTurnStatus();
+
+        // Initial call to set up the snake path on load
+        updateSnakePath();
+    });
+</script>
+
+</body>
+</html>
